@@ -18,7 +18,8 @@ export function corsHeaders(request, env) {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    // DELETE: Signoff Agent in the voice widget clears the team passphrase's cookie.
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     // X-Provider-*: the visitor's own LLM key, sent by the Arts Engine page.
     // X-Team-Passphrase: the team's passphrase (TEAM_PASSPHRASE), sent by the voice widget (engine/js/voice-chat.js).
     "Access-Control-Allow-Headers": "Content-Type, X-Provider-Name, X-Provider-Key, X-Provider-URL, X-Team-Passphrase",
