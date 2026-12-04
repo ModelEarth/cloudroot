@@ -69,7 +69,7 @@ This is the same Worker as choice 1, so if choice 1 is already running, sign-in 
 - **"pull"** or **"pull all"**: pull CloudRoot, every initialized submodule (listed in `.gitmodules`), and every git-ignored clone in this folder (`veil`, `data-pipeline`, `community-data` when present).
 - **"pull [name]"**: pull only that repo.
 
-`git pull` in CloudRoot updates the submodule commits CloudRoot records, but not the files checked out in each submodule. Update each submodule separately on its default branch (origin's HEAD on GitHub, usually `main`). Run from the CloudRoot folder; the loop uses `bash -c` since zsh doesn't split unquoted variables:
+The script's first line, `git pull --ff-only`, pulls CloudRoot itself. That updates the submodule commits CloudRoot records, but not the files checked out in each submodule, so the loop after it updates each submodule separately on its default branch (origin's HEAD on GitHub, usually `main`). Run from the CloudRoot folder; the loop uses `bash -c` since zsh doesn't split unquoted variables:
 
 ```bash
 git pull --ff-only
