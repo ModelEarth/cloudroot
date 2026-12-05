@@ -98,3 +98,6 @@ venv/
 # Its Vercel setup (veil/AGENTS.md)
 /veil/automation
 /veil/.env*
+
+# What the talk circle makes in a 3D world page, saved on the developer's computer only (project/goals/world/added.js)
+/project/goals/world/**/added
