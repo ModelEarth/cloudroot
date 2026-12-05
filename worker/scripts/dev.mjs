@@ -17,7 +17,7 @@
 // with no build step.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -108,8 +108,15 @@ function linkWebroot() {
       else console.log("[dev] auth/out is missing, so /auth/ is empty. Build it: cd auth && pnpm install && pnpm build");
       continue;
     }
+    if (name === "_headers") continue; // written below
     linkWithoutVenvs(join(WEBROOT, name), join(dir, name));
   }
+  // Locally, browsers keep nothing. wrangler doesn't see edits behind these links, so a file's etag stays as it
+  // was at start while its content changes, and a browser checking its cached copy is told it's current: a page
+  // then mixes old and new modules. With no-store each reload gets the files as they are. Restart after editing
+  // _headers.
+  const headers = existsSync(join(WEBROOT, "_headers")) ? readFileSync(join(WEBROOT, "_headers"), "utf8") : "";
+  writeFileSync(join(dir, "_headers"), headers + "\n# Added by worker/scripts/dev.mjs, only locally\n/*\n  Cache-Control: no-store\n");
   return dir;
 }
 
