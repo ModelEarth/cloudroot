@@ -2,6 +2,10 @@
 	path = auth
 	url = https://github.com/ModelEarth/auth
 	branch = main
+[submodule "buzz"]
+	path = buzz
+	url = https://github.com/ModelEarth/buzz
+	branch = main
 [submodule "chat"]
 	path = chat
 	url = https://github.com/ModelEarth/chat
