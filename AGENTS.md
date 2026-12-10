@@ -105,6 +105,11 @@ git status --short
 - Afterwards, `git status` shows ` M <submodule>` for each submodule now newer than the commit CloudRoot records. Don't commit those pointer updates unless asked.
 - **Repository not found** on a fetch or pull usually means the wrong `gh` account is active. Run `gh auth status`, switch with `gh auth switch --user <account>` to the account for that repo's owner (e.g. ModelEarth), and retry.
 
+## Push
+
+- Pushing a submodule includes this webroot's pointer to it: when asked to push (or commit and push) changes in a submodule, commit and push them in the submodule first, then commit and push the updated submodule pointer in this repo, unless asked not to update the webroot. Commit only that pointer, not other pending changes here.
+- A plain "pull" is different: it leaves pointer updates uncommitted (see Pull above).
+
 ## Deploy
 
 Deploying to Cloudflare and to Vercel is simply pushing to `main` on GitHub. GitHub Actions deploys cloud.model.earth (.github/workflows/deploy-worker.yml), and Vercel builds the chat submodule.
