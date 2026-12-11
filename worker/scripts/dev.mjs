@@ -13,17 +13,22 @@
 // (node_modules, and wrangler's own .wrangler/ output, which reloads it
 // endlessly). So locally it's given worker/.wrangler/webroot instead: links to
 // the webroot's top-level entries, minus those .assetsignore leaves out whole
-// and any Python virtual environments inside them. Edits show up on reload,
-// with no build step.
+// and any Python virtual environments and node_modules folders inside them.
+// Edits show up on reload, with no build step. So do added, removed and
+// renamed files: see watchWebroot below.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync,
+  watch, writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WORKER_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WEBROOT = resolve(WORKER_DIR, "..");
 const AUTOMATION_DIR = resolve(WEBROOT, "automation");
+const LINKS_DIR = join(WORKER_DIR, ".wrangler", "webroot");
 
 // The Worker's secrets, as deploy-worker.yml passes them (minus the deploy's
 // own Cloudflare credentials).
@@ -66,58 +71,206 @@ function leftOutEntries() {
   return new Set([...ignore.matchAll(/^\/([^/*!\s]+)\s*$/gm)].map((match) => match[1]));
 }
 
-// Python virtual environments, e.g. data-pipeline's per-node env folders.
-// .assetsignore keeps them off the site, but wrangler would still watch their
-// thousands of files, which stops it from starting (spawn EBADF).
-const VENV_DIRS = new Set(["env", "venv", ".venv"]);
+// Python virtual environments (e.g. data-pipeline's per-node env folders) and
+// node_modules folders (e.g. buzz/worldseasons). .assetsignore keeps them off
+// the site, but wrangler would still watch their thousands of files, which
+// stops it from starting (spawn EBADF).
+const UNWATCHED_DIRS = new Set(["env", "venv", ".venv", "node_modules"]);
 
-function hasVenv(dir) {
+function hasUnwatchedDir(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name === "node_modules" || entry.name === ".git") continue;
-    if (VENV_DIRS.has(entry.name) || hasVenv(join(dir, entry.name))) return true;
+    if (!entry.isDirectory() || entry.name === ".git") continue;
+    if (UNWATCHED_DIRS.has(entry.name) || hasUnwatchedDir(join(dir, entry.name))) return true;
   }
   return false;
 }
 
-// Links src at dest. A folder holding a virtual environment is recreated with
-// links to its other entries instead, so files added later directly inside
-// that folder need a restart to show up.
-function linkWithoutVenvs(src, dest) {
-  if (!statSync(src).isDirectory() || !hasVenv(src)) {
+// Removes a link, or a folder of links, without touching what the links point to.
+function removeLinks(path) {
+  if (lstatSync(path).isDirectory()) rmSync(path, { recursive: true, force: true });
+  else unlinkSync(path);
+}
+
+// Links src at dest, or brings what's already at dest up to date. A folder
+// holding a virtual environment or node_modules is recreated with links to
+// its other entries instead.
+function linkWithoutUnwatchedDirs(src, dest) {
+  const stat = statSync(src, { throwIfNoEntry: false });
+  const have = lstatSync(dest, { throwIfNoEntry: false });
+  if (!stat) {
+    if (have) removeLinks(dest);
+    return;
+  }
+  if (!stat.isDirectory() || !hasUnwatchedDir(src)) {
+    if (have?.isSymbolicLink()) return;
+    if (have) removeLinks(dest);
     symlinkSync(src, dest);
     return;
   }
-  mkdirSync(dest);
+  if (have && !have.isDirectory()) removeLinks(dest);
+  mkdirSync(dest, { recursive: true });
+  const names = new Set();
   for (const entry of readdirSync(src, { withFileTypes: true })) {
-    if (entry.isDirectory() && VENV_DIRS.has(entry.name)) continue;
-    linkWithoutVenvs(join(src, entry.name), join(dest, entry.name));
+    if (entry.isDirectory() && UNWATCHED_DIRS.has(entry.name)) continue;
+    names.add(entry.name);
+    linkWithoutUnwatchedDirs(join(src, entry.name), join(dest, entry.name));
+  }
+  for (const name of readdirSync(dest)) {
+    if (!names.has(name)) removeLinks(join(dest, name));
   }
 }
 
+const leftOut = leftOutEntries();
+
+// Whether a top-level entry of the webroot gets a link. _headers is written instead (linkWebroot).
+function isLinked(name) {
+  return !leftOut.has(name) && name !== "node_modules" && name !== "_headers" && (!name.startsWith(".") || name === ".assetsignore");
+}
+
+// Links one top-level entry of the webroot, or brings its links up to date.
+function linkEntry(name) {
+  if (name !== "auth") {
+    linkWithoutUnwatchedDirs(join(WEBROOT, name), join(LINKS_DIR, name));
+    return;
+  }
+  // Only auth/out is published, so auth/node_modules isn't watched.
+  mkdirSync(join(LINKS_DIR, "auth"), { recursive: true });
+  const out = join(LINKS_DIR, "auth", "out");
+  if (existsSync(join(WEBROOT, "auth", "out")) && !lstatSync(out, { throwIfNoEntry: false })) symlinkSync(join(WEBROOT, "auth", "out"), out);
+}
+
 function linkWebroot() {
-  const dir = join(WORKER_DIR, ".wrangler", "webroot");
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  const leftOut = leftOutEntries();
+  rmSync(LINKS_DIR, { recursive: true, force: true });
+  mkdirSync(LINKS_DIR, { recursive: true });
   for (const name of readdirSync(WEBROOT)) {
-    if (leftOut.has(name) || name === "node_modules" || (name.startsWith(".") && name !== ".assetsignore")) continue;
-    if (name === "auth") {
-      // Only auth/out is published, so auth/node_modules isn't watched.
-      mkdirSync(join(dir, "auth"));
-      if (existsSync(join(WEBROOT, "auth", "out"))) symlinkSync(join(WEBROOT, "auth", "out"), join(dir, "auth", "out"));
-      else console.log("[dev] auth/out is missing, so /auth/ is empty. Build it: cd auth && pnpm install && pnpm build");
-      continue;
-    }
-    if (name === "_headers") continue; // written below
-    linkWithoutVenvs(join(WEBROOT, name), join(dir, name));
+    if (isLinked(name)) linkEntry(name);
+  }
+  if (existsSync(join(WEBROOT, "auth")) && !existsSync(join(WEBROOT, "auth", "out"))) {
+    console.log("[dev] auth/out is missing, so /auth/ is empty. Build it: cd auth && pnpm install && pnpm build");
   }
   // Locally, browsers keep nothing. wrangler doesn't see edits behind these links, so a file's etag stays as it
   // was at start while its content changes, and a browser checking its cached copy is told it's current: a page
   // then mixes old and new modules. With no-store each reload gets the files as they are. Restart after editing
   // _headers.
   const headers = existsSync(join(WEBROOT, "_headers")) ? readFileSync(join(WEBROOT, "_headers"), "utf8") : "";
-  writeFileSync(join(dir, "_headers"), headers + "\n# Added by worker/scripts/dev.mjs, only locally\n/*\n  Cache-Control: no-store\n");
-  return dir;
+  writeFileSync(join(LINKS_DIR, "_headers"), headers + "\n# Added by worker/scripts/dev.mjs, only locally\n/*\n  Cache-Control: no-store\n");
+  return LINKS_DIR;
+}
+
+// wrangler lists the site's files once, at start. With a custom build command (wrangler.toml [build]) it doesn't
+// list them again when files are added or removed: its assets watcher refreshes a bundle that it only keeps for
+// Workers it bundles without one. It does build again, and list the files again, after a change in src/. So the
+// webroot is watched here. When a file or folder is added, removed or renamed, the links are brought up to date
+// and src/veil-mount.js (written by scripts/veil-mount.mjs, not in git) gets a new modified time, which wrangler
+// takes as a change in src/. New pages then load without a restart.
+
+// Names .assetsignore keeps off the site at any depth. Changes inside them aren't watched for.
+const notPublished = (name) => name.startsWith(".") || UNWATCHED_DIRS.has(name) || name === "target";
+
+const known = new Set(); // the webroot's files, as paths from the webroot
+const watchers = new Map(); // top-level folder name -> its watcher
+let pending = new Set();
+let pendingTimer;
+
+function listFiles(rel, found = []) {
+  let entries;
+  try {
+    entries = readdirSync(join(WEBROOT, rel), { withFileTypes: true });
+  } catch {
+    return found; // removed meanwhile
+  }
+  for (const entry of entries) {
+    if (notPublished(entry.name)) continue;
+    if (entry.isDirectory()) listFiles(join(rel, entry.name), found);
+    else found.push(join(rel, entry.name));
+  }
+  return found;
+}
+
+// Brings `known` up to date for a path that changed. True when files were added or removed, which saving over
+// an existing file isn't, even in editors that save by replacing the file.
+function updateKnown(rel) {
+  const stat = statSync(join(WEBROOT, rel), { throwIfNoEntry: false });
+  let changed = false;
+  if (!stat?.isFile()) {
+    for (const path of known) {
+      if ((path === rel || path.startsWith(rel + sep)) && !existsSync(join(WEBROOT, path))) {
+        known.delete(path);
+        changed = true;
+      }
+    }
+  }
+  for (const path of !stat ? [] : stat.isDirectory() ? listFiles(rel) : [rel]) {
+    if (!known.has(path)) {
+      known.add(path);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function watchEntry(name) {
+  const path = join(WEBROOT, name);
+  if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+    watchers.get(name)?.close();
+    watchers.delete(name);
+    return;
+  }
+  if (watchers.has(name)) return;
+  const watcher = watch(path, { recursive: true }, (type, file) => {
+    if (type === "rename") changedPath(file ? join(name, file.toString()) : name);
+  });
+  watcher.on("error", () => {
+    watcher.close();
+    watchers.delete(name);
+  });
+  watchers.set(name, watcher);
+}
+
+function changedPath(rel) {
+  const parts = rel.split(sep);
+  if (!isLinked(parts[0]) || parts.some(notPublished)) return;
+  pending.add(rel);
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(listAgain, 300);
+}
+
+function listAgain() {
+  const paths = [...pending];
+  pending = new Set();
+  try {
+    const changed = paths.filter(updateKnown);
+    if (!changed.length) return;
+    for (const name of new Set(changed.map((path) => path.split(sep)[0]))) {
+      linkEntry(name);
+      watchEntry(name);
+    }
+    const touched = [join(WORKER_DIR, "src", "veil-mount.js"), join(WORKER_DIR, "src", "index.js")].find(existsSync);
+    const now = new Date();
+    utimesSync(touched, now, now);
+    const more = changed.length > 1 ? ` and ${changed.length - 1} more` : "";
+    console.log(`[dev] Added or removed: ${changed[0]}${more}. Listing the site's files again.`);
+  } catch (err) {
+    console.log(`[dev] Couldn't list the site's files again (${err.message}). Restart to see added or removed files.`);
+  }
+}
+
+function watchWebroot() {
+  try {
+    for (const name of readdirSync(WEBROOT)) {
+      if (!isLinked(name) || notPublished(name)) continue;
+      updateKnown(name);
+      watchEntry(name);
+    }
+    // New, removed and renamed top-level entries.
+    watch(WEBROOT, (type, file) => {
+      if (type === "rename" && file) changedPath(file.toString());
+    }).on("error", () => {});
+  } catch (err) {
+    for (const watcher of watchers.values()) watcher.close();
+    watchers.clear();
+    console.log(`[dev] Can't watch the webroot for added or removed files (${err.message}), so restart after adding or removing them.`);
+  }
 }
 
 let env = { ...process.env };
@@ -155,3 +308,4 @@ if (existsSync(join(WORKER_DIR, ".dev.vars"))) {
 const wrangler = join(WORKER_DIR, "node_modules", ".bin", "wrangler");
 const child = spawn(wrangler, args, { cwd: WORKER_DIR, env, stdio: "inherit" });
 child.on("exit", (code) => process.exit(code ?? 0));
+watchWebroot();

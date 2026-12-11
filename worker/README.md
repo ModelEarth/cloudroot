@@ -225,8 +225,11 @@ production, and page edits show up on reload with no build step. wrangler
 watches its whole assets folder for changes, ignoring `.assetsignore`, so
 `scripts/dev.mjs` hands it `worker/.wrangler/webroot` in place of the
 webroot: links to the webroot's entries, minus `chat/`, `worker/` and the
-others `.assetsignore` leaves out whole. Restart it after adding a top-level
-folder or submodule. It reads config from your env file (`automation/paths.yaml`
+others `.assetsignore` leaves out whole. wrangler lists the site's files once,
+at start, so `scripts/dev.mjs` also watches the webroot: when a file or folder
+is added, removed or renamed, it has wrangler list them again, and the new
+page loads without a restart. Restart it after editing `.assetsignore` or
+`_headers`. It reads config from your env file (`automation/paths.yaml`
 `env_file:`, the file `sync-config.sh` uses), passing the env file's
 `AUTH_POSTGRES_URL` as `POSTGRES_URL`. To use other values locally, copy
 `.dev.vars.example` to `.dev.vars` (git-ignored), which then takes its place.

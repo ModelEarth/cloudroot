@@ -41,7 +41,7 @@ cd worker && npm run dev
 
 Site comes up at http://localhost:3701
 
-- There's no build step: the site is served straight from the webroot, minus what .assetsignore leaves out (including chat), so edits show up on reload. Restart it after adding a top-level folder or submodule.
+- There's no build step: the site is served straight from the webroot, minus what .assetsignore leaves out (including chat), so edits show up on reload, and so do added, removed and renamed files and folders. Restart it after editing .assetsignore or _headers.
 - The sign-in pages at /auth/ come from auth/out. If it's missing, build it with `cd auth && pnpm install && pnpm build`.
 - If worker/node_modules is missing, run `npm install` in worker first.
 - `npm run dev` reads secrets from the env file named in automation/paths.yaml (`env_file:`). A worker/.dev.vars file, if present, is used instead.

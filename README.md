@@ -50,8 +50,9 @@ The site runs the way cloud.model.earth does on Cloudflare, without the
     npm run dev
 
 Site comes up at http://localhost:3701, serving the files in this folder
-directly, so edits show up when you reload the page. Restart it after adding
-a top-level folder or submodule. The sign-in pages need rebuilding only when
+directly, so edits show up when you reload the page, and so do added, removed
+and renamed files and folders. Restart it after editing `.assetsignore` or
+`_headers`. The sign-in pages need rebuilding only when
 the `auth` submodule changes.
 
 With an agent, say "Start CloudRoot" (see [AGENTS.md](AGENTS.md)). It also
