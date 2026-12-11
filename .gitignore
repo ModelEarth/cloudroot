@@ -24,3 +24,6 @@ env
 
 # Local-only top-level folders
 /*t-m*/
+
+# Claude Code's local settings, launch configs and lock files
+.claude/
