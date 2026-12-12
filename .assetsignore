@@ -101,3 +101,8 @@ venv/
 
 # What the talk circle makes in a 3D world page, saved on the developer's computer only (project/goals/world/added.js)
 /project/goals/world/**/added
+
+# The scene builder's raw Claude Code stream for each build (project/builder/bridge.mjs). It often
+# passes the 25 MiB asset limit, which stops the local Worker, and the builder page reads it
+# through the bridge, not the site. Build folders themselves stay local (project/.gitignore).
+/project/builder/*/build.jsonl
