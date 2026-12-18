@@ -64,6 +64,22 @@ cd worker && npm run dev
 
 This is the same Worker as choice 1, so if choice 1 is already running, sign-in already works and the Worker doesn't need starting again.
 
+## Builder bridge
+
+"Start the builder bridge" (also "start bridge" or "start the DreamStudio bridge") starts the bridge that lets the scene builder page (project/builder, option 3 in its Generate 3D Scene section) send its prompt to the Claude Code CLI on this computer. The page shows this request with a Copy button, so the user doesn't have to run the command in another terminal.
+
+First check whether it's already listening, and if so, just say it's ready:
+
+lsof -iTCP:8787 -sTCP:LISTEN
+
+Otherwise start it from the CloudRoot folder as a background process, so it keeps running:
+
+node project/builder/bridge.mjs
+
+Then check it answers (`curl -s -H "X-Scene-Builder: 1" http://localhost:8787/api/health`), and tell the user it's ready: on the builder page (for example http://cloudroot.localhost/project/builder/ or http://localhost:8787), turn on Enable Claude Code under Config and press Check connection. Builds are written to scenes/<topic>/<folder> (the topic is the location's goal, such as water, or the theme), and a new build moves the previous one to scenes/archive/<topic>/<folder><n>. When the scenes folder or a chosen scene isn't here, the bridge gets it from GitHub (ModelEarth/scenes): it clones the repo if it's missing, or pulls it (fast-forward only). The bridge accepts only pages on localhost and *.localhost, and needs the claude command installed and signed in.
+
+"Stop the builder bridge" stops only that process.
+
 ## Pull
 
 - **"pull"** or **"pull all"**: pull CloudRoot, every initialized submodule (listed in `.gitmodules`), and every git-ignored clone in this folder (`veil`, `data-pipeline`, `community-data` when present).
