@@ -1,6 +1,8 @@
 # CloudRoot
 
-A webroot for Cloudflare, [Netlify](https://www.netlify.com/) and Vercel.  Generates Cloudflare site at [cloud.model.earth](https://cloud.model.earth)
+A webroot for Cloudflare, [Netlify](https://www.netlify.com/) and Vercel.
+
+Generates Cloudflare site at [cloud.model.earth](https://cloud.model.earth) and [neighborhood.org](https://neighborhood.org)
 
 On cloud.model.earth:
 
