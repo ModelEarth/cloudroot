@@ -50,6 +50,10 @@
 	path = requests
 	url = https://github.com/ModelEarth/requests
 	branch = main
+[submodule "space"]
+	path = space
+	url = https://github.com/ModelEarth/space
+	branch = main
 [submodule "tonic"]
 	path = tonic
 	url = https://github.com/ModelEarth/tonic
