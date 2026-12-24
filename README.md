@@ -11,6 +11,17 @@ On cloud.model.earth:
 - [Keys](https://cloud.model.earth/keys/): LLM keys, kept in your browser.
 - [Key store for local scripts](https://github.com/ModelEarth/realitystream/blob/main/api/keystore.md): keep tokens in your OS credential store instead of a plaintext .env, read one name at a time.
 
+## Sign in to GitHub with an agent
+
+The GitHub CLI (`gh`) signs git in for you, so you don't need to create a token. Sign in to github.com in your browser first, then paste this into Claude Code or another agent CLI:
+
+    Check that git and the GitHub CLI (gh) are installed, and install whichever is missing.
+    If `gh auth status` doesn't show me signed in, ask me to run
+    `gh auth login --hostname github.com --git-protocol https --web` myself and wait.
+    Then run `gh auth setup-git`, and set git's user.name and user.email if they're empty (ask me for them).
+
+To sign in, type that login command in Claude Code's message box with `!` in front. Enter the one-time code it shows at github.com/login/device and click **Authorize GitHub CLI**.
+
 ## Contributing from a fork
 
 Contributors work in their own fork and send changes back as pull requests.
